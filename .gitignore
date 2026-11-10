@@ -1,0 +1,16 @@
+secret.env
+NOTES.md
+Регламент соревнования.md
+pip_list.txt
+task-dir/
+task-dir.zip
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+notebooks/
+runs/
+synth/
+synth_out/
+synth/usage.jsonl
+logs/

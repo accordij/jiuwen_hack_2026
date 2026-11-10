@@ -1,0 +1,10 @@
+*
+!Dockerfile
+!requirements.txt
+!run_agent.py
+!harness/
+harness/__pycache__
+harness/runs.py
+harness/evaluate.py
+**/__pycache__
+**/*.pyc
