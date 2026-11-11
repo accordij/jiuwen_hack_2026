@@ -3,7 +3,10 @@
 The cheapest tasks run first, at most CALIBRATION_COUNT of them, and their ceiling is
 CALIBRATION_CEILING. They finish before the rest. The rest are ranked by reward / mid.
 A task starts only when the remaining budget can pay PORTION. One attempt may spend up
-to the task ceiling (and TASK_CAP, if set).
+to the task ceiling (and TASK_CAP, if set). After the first finished task, a task that
+has not started yet gets a ceiling equal to its high estimate, kept between 1500 and
+10000. The three calibration tasks keep their low ceiling. Hitting the ceiling ends the
+task; it is not resumed.
 
 The opening forecast is a CatBoost fit on the eight organizer tasks baked into the image.
 After every finished task whose cost is above zero, including traps, that row is appended
@@ -41,7 +44,8 @@ from harness.cost_model import (  # noqa: E402
     fit_live, load_trusted_rows, observation, predict_live,
 )
 from harness.planner import (  # noqa: E402
-    CALIBRATION_CEILING, CALIBRATION_COUNT, PORTION, Budget, order_tasks, prepare_tasks,
+    CALIBRATION_CEILING, CALIBRATION_COUNT, CEILING_CAP, CEILING_FLOOR, PORTION,
+    Budget, order_tasks, prepare_tasks,
 )
 
 # step mode opens five workers after this much time, if enough tasks are still open.
@@ -81,6 +85,7 @@ def forecast_row(task: dict, order: int, set_name: str, actual, status: str) -> 
         "correction": task.get("_correction") or "none",
         "reward": task.get("reward"),
         "ceiling": task["_ceiling"],
+        "ceiling_from": task.get("_ceiling_from", "reward"),
         "phase": task.get("_phase"),
         "status": status,
     }
@@ -112,6 +117,7 @@ class LiveForecast:
     def publish(self, tasks: list[dict], mark: str):
         if not self.models:
             return
+        retied = 0
         for task in tasks:
             metrics = task.get("_metrics")
             if not metrics or task.get("_started"):
@@ -122,6 +128,16 @@ class LiveForecast:
             low, mid, high = pred
             task["_low"], task["_mid"], task["_high"] = low, mid, high
             task["_correction"] = mark
+            # After the first finished task, the ceiling follows the high estimate.
+            # The three calibration tasks keep the low ceiling they started with.
+            if mark == "refit" and task.get("_phase") != "calibration":
+                bound = int(min(CEILING_CAP, max(CEILING_FLOOR, high)))
+                if bound != task.get("_ceiling"):
+                    retied += 1
+                task["_ceiling"] = bound
+                task["_ceiling_from"] = "high"
+        if retied:
+            print(f"[plan] ceiling follows the high estimate for {retied} tasks not yet started", flush=True)
 
     async def add(self, row: dict, tasks: list[dict]):
         async with self.lock:

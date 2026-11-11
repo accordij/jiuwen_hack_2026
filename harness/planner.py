@@ -92,11 +92,13 @@ def order_tasks(tasks: list, calibration_count: int = CALIBRATION_COUNT,
     for task in tasks:
         task["_ceiling"] = task.get("_share_ceiling", task.get("_ceiling", CEILING_FLOOR))
         task["_phase"] = "ranked"
+        task["_ceiling_from"] = "reward"
         task.setdefault("_spent", 0.0)
         task.setdefault("_correction", "none")
     easiest = sorted(tasks, key=lambda t: (t["_mid"], str(t.get("task_id"))))
     for task in easiest[:max(0, calibration_count)]:
         task["_phase"] = "calibration"
+        task["_ceiling_from"] = "calibration"
         task["_ceiling"] = min(task["_ceiling"], calibration_ceiling)
     calibration = [t for t in easiest if t["_phase"] == "calibration"]
     ranked = [t for t in tasks if t["_phase"] == "ranked"]
