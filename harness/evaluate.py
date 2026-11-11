@@ -18,6 +18,8 @@ def check_task(task_dir, pristine_dir=None):
     task = json.loads((task_dir / "task.json").read_text(encoding="utf-8"))
     ans_p = task_dir / "answer.txt"
     ans = ans_p.read_text(encoding="utf-8").strip() if ans_p.exists() else None
+    if task.get("expected") is None:  # unsolvable trap: no answer can score
+        return False, "unsolvable"
     if ans is None:
         return False, "no answer.txt"
     kind = task["check"]

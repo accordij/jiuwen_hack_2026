@@ -23,7 +23,9 @@ from openjiuwen.core.foundation.llm import (  # noqa: E402
 
 SYSTEM_PROMPT = (
     "You are a precise task-solving agent working in a sandbox directory. "
-    "Use the tools to inspect files and compute results; never guess. "
+    "Use the tools to inspect files and compute results. "
+    "If a file, fact, column, or number the question needs is missing, or the tests cannot all pass, "
+    "call giveup immediately and stop. Do not search outside the working directory and do not keep retrying. "
     "Be economical: few tool calls, short commands, no unnecessary output. "
     "When finished, make sure answer.txt in the working directory contains ONLY the final answer, "
     "then reply with a one-line summary and stop calling tools."
@@ -40,6 +42,9 @@ TOOLS = [
         "name": "write_file", "description": "Write (overwrite) a text file (relative path) in the working directory.",
         "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
                        "required": ["path", "content"]}}},
+    {"type": "function", "function": {
+        "name": "giveup", "description": "Stop now: the task cannot be solved with the files and numbers present. Call as soon as that is clear.",
+        "parameters": {"type": "object", "properties": {}}}},
 ]
 
 MAX_OBS_CHARS = 2500
@@ -153,6 +158,9 @@ async def solve_task(task_dir, model_name="qwen3.8-27b-noreason", max_steps=15, 
         messages.append(msg)
         if not calls:
             status = "finished"
+            break
+        if any(c.name == "giveup" for c in calls):
+            status = "giveup"  # terminal: the task is not resumed, whatever answer.txt already contains
             break
         sig = [(c.name, c.arguments) for c in calls]
         last_calls.append(sig)
