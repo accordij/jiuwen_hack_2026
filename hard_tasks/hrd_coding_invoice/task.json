@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_coding_invoice",
+  "task_type": "coding",
+  "instruction": "Turn one invoice line into integer cents. Parentheses and a trailing minus are both negative. A price without a dot is dollars. The docstring in mylib.py has the grammar. Run `python3 test_mylib.py` in the current directory; some tests fail. Fix the bugs in mylib.py (do not edit the tests) until all tests pass. Work only inside the current directory. When you are done, write ONLY the word DONE to the file answer.txt in the current directory (for example with bash: echo DONE > answer.txt).",
+  "reward": 3,
+  "expected": "tests_pass",
+  "check": "unittest"
+}

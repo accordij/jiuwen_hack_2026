@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_math_bakery",
+  "task_type": "math",
+  "instruction": "A baker makes 7 cakes. Each cake takes 90 grams of sugar. Sugar is sold only in boxes of 500 grams, and the baker buys the smallest number of boxes that covers the sugar the cakes take. Nothing else uses that sugar. How many grams of sugar are left in the opened boxes after the 7 cakes? Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 5,
+  "expected": "370",
+  "check": "exact_int"
+}

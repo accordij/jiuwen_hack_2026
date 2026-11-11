@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_search_lab",
+  "task_type": "search",
+  "instruction": "Bench notes are under kb/. Sample Q-14 was loaded on instrument B on 3 May. The dye in the tube is the one listed for the tube color of the buffer charged on that run. Write the dye in lower case, as the tube card spells it. Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 2,
+  "expected": "cresol red",
+  "check": "exact_str"
+}

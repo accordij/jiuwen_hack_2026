@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_data_wards",
+  "task_type": "data_analysis",
+  "instruction": "census.csv lists ward stays: patient_id, ward, arrived, left, status. How many distinct patients were present in ward B at any moment of the calendar day 2024-03-03? Ignore a row whose status is correction or cancelled. A stay with arrived equal to left is not a presence. The day is the half-open interval from 2024-03-03 00:00 inclusive to 2024-03-04 00:00 exclusive, and a stay counts when its own interval overlaps that day. Count a patient once even if two rows overlap the day. Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 12,
+  "expected": "4",
+  "check": "exact_int"
+}

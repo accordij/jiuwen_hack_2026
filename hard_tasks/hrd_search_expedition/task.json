@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_search_expedition",
+  "task_type": "search",
+  "instruction": "Field papers from a polar traverse are filed under kb/. The south party's radio failed on a March morning, and that same morning the party drew fuel from its standing cache. Write the full name of the person who signed the requisition for that cache, spelled as in the papers. Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 16,
+  "expected": "Helena Voss",
+  "check": "exact_str"
+}

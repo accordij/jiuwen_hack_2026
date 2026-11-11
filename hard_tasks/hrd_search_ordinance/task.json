@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_search_ordinance",
+  "task_type": "search",
+  "instruction": "The city code lives in kb/. A car was cited for overnight parking on Maple Street. It is the owner's second overnight-parking citation this calendar year. How many dollars is the fine? Write the integer only. Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 6,
+  "expected": "80",
+  "check": "exact_int"
+}

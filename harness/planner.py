@@ -25,10 +25,11 @@ CEILING_FLOOR = 1500
 CEILING_CAP = 10_000
 CEILING_CAP_FRACTION = 0.15
 SHARE_FACTOR = 1.5
-# The first tasks are the cheapest ones. Their ceiling stays low so a bad prior cannot
-# spend the run before the reward/cost order starts.
+# The first tasks are the cheapest ones, and the model underprices those. Their ceiling
+# is fixed: high enough to finish one hard task, low enough that three traps cannot
+# spend the run before the reward order starts.
 CALIBRATION_COUNT = 3
-CALIBRATION_CEILING = 2_000
+CALIBRATION_CEILING = 5_000
 
 
 class Budget:
@@ -88,7 +89,7 @@ def assign_ceilings(tasks: list, budget_total: int, floor: int = CEILING_FLOOR,
 
 def order_tasks(tasks: list, calibration_count: int = CALIBRATION_COUNT,
                 calibration_ceiling: int = CALIBRATION_CEILING) -> tuple[list, list]:
-    """Cheapest tasks first, with a low ceiling. The rest are ranked by reward / mid."""
+    """Cheapest tasks first, each with the calibration ceiling. The rest are ranked by reward / mid."""
     for task in tasks:
         task["_ceiling"] = task.get("_share_ceiling", task.get("_ceiling", CEILING_FLOOR))
         task["_phase"] = "ranked"
@@ -99,7 +100,7 @@ def order_tasks(tasks: list, calibration_count: int = CALIBRATION_COUNT,
     for task in easiest[:max(0, calibration_count)]:
         task["_phase"] = "calibration"
         task["_ceiling_from"] = "calibration"
-        task["_ceiling"] = min(task["_ceiling"], calibration_ceiling)
+        task["_ceiling"] = calibration_ceiling
     calibration = [t for t in easiest if t["_phase"] == "calibration"]
     ranked = [t for t in tasks if t["_phase"] == "ranked"]
     ranked.sort(key=lambda t: (

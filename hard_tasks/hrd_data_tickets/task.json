@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_data_tickets",
+  "task_type": "data_analysis",
+  "instruction": "tickets.csv has ticket_id, priority, channel, opened, first_response. Take rows whose priority is exactly high, whose channel is exactly email, whose opened falls on Monday through Friday, and whose first_response is not empty. For each such row the delay is the whole minutes from opened to first_response. What is the median of those delays? If the count is even, average the two middle values and round half up to an integer. Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 1,
+  "expected": "11",
+  "check": "exact_int"
+}

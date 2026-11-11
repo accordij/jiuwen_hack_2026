@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_coding_ledger",
+  "task_type": "coding",
+  "instruction": "This file is a book ledger: money strings, debits, credits, voids, a tax rounding, and an inclusive date window. The contracts are in the docstring of mylib.py. Run `python3 test_mylib.py` in the current directory; some tests fail. Fix the bugs in mylib.py (do not edit the tests) until all tests pass. Work only inside the current directory. When you are done, write ONLY the word DONE to the file answer.txt in the current directory (for example with bash: echo DONE > answer.txt).",
+  "reward": 20,
+  "expected": "tests_pass",
+  "check": "unittest"
+}

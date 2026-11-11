@@ -4,9 +4,9 @@ The cheapest tasks run first, at most CALIBRATION_COUNT of them, and their ceili
 CALIBRATION_CEILING. They finish before the rest. The rest are ranked by reward / mid.
 A task starts only when the remaining budget can pay PORTION. One attempt may spend up
 to the task ceiling (and TASK_CAP, if set). After the first finished task, a task that
-has not started yet gets a ceiling equal to its high estimate, kept between 1500 and
-10000. The three calibration tasks keep their low ceiling. Hitting the ceiling ends the
-task; it is not resumed.
+has not started yet keeps its reward-share ceiling. The high estimate may raise that
+ceiling, up to 10000. It does not lower it. The three calibration tasks keep 5000.
+Hitting the ceiling ends the task; it is not resumed.
 
 The opening forecast is a CatBoost fit on the eight organizer tasks baked into the image.
 After every finished task whose cost is above zero, including traps, that row is appended
@@ -128,16 +128,19 @@ class LiveForecast:
             low, mid, high = pred
             task["_low"], task["_mid"], task["_high"] = low, mid, high
             task["_correction"] = mark
-            # After the first finished task, the ceiling follows the high estimate.
-            # The three calibration tasks keep the low ceiling they started with.
+            # The reward share is the floor. A high estimate may raise it, up to the cap.
+            # An optimistic high estimate must not pull a valuable task down to 1500.
+            # Calibration tasks keep the ceiling they started with.
             if mark == "refit" and task.get("_phase") != "calibration":
-                bound = int(min(CEILING_CAP, max(CEILING_FLOOR, high)))
+                share = int(task.get("_share_ceiling") or CEILING_FLOOR)
+                bound = int(min(CEILING_CAP, max(share, high)))
                 if bound != task.get("_ceiling"):
+                    task["_ceiling"] = bound
                     retied += 1
-                task["_ceiling"] = bound
-                task["_ceiling_from"] = "high"
+                if high > share:
+                    task["_ceiling_from"] = "high"
         if retied:
-            print(f"[plan] ceiling follows the high estimate for {retied} tasks not yet started", flush=True)
+            print(f"[plan] ceiling raised to the high estimate for {retied} tasks not yet started", flush=True)
 
     async def add(self, row: dict, tasks: list[dict]):
         async with self.lock:

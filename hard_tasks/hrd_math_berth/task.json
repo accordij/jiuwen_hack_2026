@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_math_berth",
+  "task_type": "math",
+  "instruction": "A fishing boat occupies berth 4 from Friday 18:00 until Sunday 09:00. Bill each clock hour that begins while the boat is still there. The hour that begins at the departure minute is not billed. Friday is a weekday at 12 per hour. Saturday is a weekend at 18 per hour. Sunday is a harbor holiday at 22 per hour. A holiday hour is billed at the holiday rate instead of the weekend rate. The two rates are not added. When the stay is longer than 36 billed hours, subtract 2 from the rate of each weekend hour that is not a holiday. The holiday rate does not change. What is the total charge, as an integer? Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 9,
+  "expected": "654",
+  "check": "exact_int"
+}

@@ -1,0 +1,8 @@
+{
+  "task_id": "hrd_data_meters",
+  "task_type": "data_analysis",
+  "instruction": "readings.csv has meter_id, ts, value, kind. outages.csv has meter_id, started. For meter M4, what is the value of the last reading whose kind is actual and whose ts is strictly before that meter's outage start? Estimated rows do not count, and a reading at the exact start of the outage does not count. Write the integer value. Work only inside the current directory. When you are done, write ONLY the final answer to the file answer.txt in the current directory (for example with bash: echo 42 > answer.txt).",
+  "reward": 4,
+  "expected": "135",
+  "check": "exact_int"
+}
