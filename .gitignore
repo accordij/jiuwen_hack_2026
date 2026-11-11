@@ -8,7 +8,6 @@ __pycache__/
 *.pyc
 .venv/
 .ipynb_checkpoints/
-notebooks/
 runs/
 synth/
 synth_out/

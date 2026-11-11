@@ -1,0 +1,57 @@
+{
+  "files": {
+    "low": "cost_low.cbm",
+    "mid": "cost_mid.cbm",
+    "high": "cost_high.cbm"
+  },
+  "features": [
+    "task_type",
+    "instr_words",
+    "instr_numbers",
+    "trig_then",
+    "trig_round",
+    "trig_split",
+    "trig_total",
+    "n_files",
+    "n_md",
+    "md_lines",
+    "total_bytes",
+    "csv_rows_max",
+    "csv_cols_max",
+    "py_lines",
+    "py_defs",
+    "test_defs",
+    "test_lines",
+    "log_n_files",
+    "log_n_md",
+    "log_md_lines",
+    "log_total_bytes",
+    "log_csv_rows_max",
+    "log_py_lines",
+    "log_test_lines"
+  ],
+  "caps": {
+    "instr_words": 255.0,
+    "instr_numbers": 17.0,
+    "trig_then": 15.0,
+    "trig_round": 4.0,
+    "trig_split": 4.0,
+    "trig_total": 30.0,
+    "n_files": 104.0,
+    "n_md": 104.0,
+    "md_lines": 667.0,
+    "total_bytes": 9875.0,
+    "csv_rows_max": 81.0,
+    "csv_cols_max": 8.0,
+    "py_lines": 53.0,
+    "py_defs": 7.0,
+    "test_defs": 7.0,
+    "test_lines": 32.0
+  },
+  "n_train": 60,
+  "cv": {
+    "mae_mid": 173.8,
+    "median_abs_mid": 83.4,
+    "folds": 5
+  }
+}

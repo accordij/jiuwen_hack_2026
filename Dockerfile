@@ -6,10 +6,8 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Parallel task sessions. Dev key allows only 3 concurrent LLM requests; the contest allows up to 5.
-# Override at build time: docker build --build-arg CONCURRENCY=5 -t hack:latest .
-ARG CONCURRENCY=3
-ENV CONCURRENCY=${CONCURRENCY}
+# How many tasks run at once is chosen when the container starts: PARALLEL_MODE=step, 3, or 5.
+# The dev key allows 3 concurrent LLM requests. The contest allows 5.
 
 WORKDIR /app
 COPY requirements.txt .
