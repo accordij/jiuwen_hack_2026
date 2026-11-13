@@ -21,15 +21,44 @@ from openjiuwen.core.foundation.llm import (  # noqa: E402
     Model, ModelClientConfig, ModelRequestConfig, SystemMessage, ToolMessage, UserMessage,
 )
 
-SYSTEM_PROMPT = (
-    "You are a precise task-solving agent working in a sandbox directory. "
-    "Use the tools to inspect files and compute results. "
-    "If a file, fact, column, or number the question needs is missing, or the tests cannot all pass, "
-    "call giveup immediately and stop. Do not search outside the working directory and do not keep retrying. "
-    "Be economical: few tool calls, short commands, no unnecessary output. "
-    "When finished, make sure answer.txt in the working directory contains ONLY the final answer, "
-    "then reply with a one-line summary and stop calling tools."
+_PROMPTS = {
+    "math": (
+        "Compute the expression in the instruction. Follow its rounding rule. "
+        "Use bash for the arithmetic. If a number the expression needs is missing, call giveup and stop. "
+        "Write only the final value to answer.txt, then stop."
+    ),
+    "data_analysis": (
+        "Read the named tables and apply every filter and date bound exactly as written. "
+        "If a named column or file is missing, call giveup and stop. "
+        "Write only the requested value to answer.txt, then stop."
+    ),
+    "search": (
+        "The answer is in the files. Follow names from one file to the next. "
+        "If the chain breaks or the files contradict each other, call giveup and stop. Do not invent a value. "
+        "Write only the requested value to answer.txt, then stop."
+    ),
+    "coding": (
+        "Fix mylib.py so test_mylib.py passes. Do not edit the tests. "
+        "If the tests cannot all pass, call giveup and stop. "
+        "When they pass, write exactly DONE to answer.txt and stop."
+    ),
+}
+_GENERAL = (
+    "Solve the task from the files in this directory. "
+    "If a file, column, fact, or number it needs is missing, call giveup and stop. "
+    "Write only the final answer to answer.txt, then stop."
 )
+
+
+def system_prompt(task_type: str, budget_units: int) -> str:
+    """Type-specific instructions plus the budget this attempt is allowed to spend."""
+    body = _PROMPTS.get(task_type, _GENERAL)
+    allowance = max(0, int(budget_units))
+    return (
+        f"{body} Budget for this task: {allowance} units. "
+        "One output token costs 1 unit and ten input tokens cost 1. "
+        "Write the answer before the budget runs out."
+    )
 
 TOOLS = [
     {"type": "function", "function": {
@@ -104,6 +133,22 @@ def work_dir(task_dir: Path) -> Path:
     return ws if ws.is_dir() else task_dir
 
 
+def _answer_text(cwd: Path, task_dir: Path) -> str:
+    for path in (cwd / "answer.txt", task_dir / "answer.txt"):
+        if path.exists():
+            return path.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def _coding_failures(cwd: Path) -> int | None:
+    """None when this directory has no tests. Otherwise the number of failures and errors."""
+    from harness.features import _run_tests
+    _n_tests, failed, ran = _run_tests(cwd)
+    if not ran:
+        return None
+    return failed
+
+
 def make_model(model_name: str, max_tokens: int = 4096) -> Model:
     return Model(
         ModelClientConfig(client_provider="OpenAI", api_key=os.environ["LLM_API_KEY"],
@@ -113,24 +158,50 @@ def make_model(model_name: str, max_tokens: int = 4096) -> Model:
 
 
 async def solve_task(task_dir, model_name="qwen3.8-27b-noreason", max_steps=15, max_cost=20000,
-                     trace_path=None, verbose=True):
-    """Run the agent on one task directory. Returns a result dict (never raises on model errors)."""
+                     trace_path=None, verbose=True, grant_extra=None):
+    """Run the agent on one task directory. Returns a result dict (never raises on model errors).
+
+    grant_extra, when set, is asked once after a cost cap or the step limit. It may return
+    a few extra budget units. giveup and a detected loop never ask.
+    """
     task_dir = Path(task_dir)
     task = json.loads((task_dir / "task.json").read_text(encoding="utf-8"))
     cwd = work_dir(task_dir)
     model = make_model(model_name)
-    messages = [SystemMessage(content=SYSTEM_PROMPT), UserMessage(content=task["instruction"])]
+    messages = [SystemMessage(content=system_prompt(task.get("task_type"), max_cost)),
+                UserMessage(content=task["instruction"])]
     tin = tout = retries = 0
     status, steps, last_calls = "max_steps", 0, []
     trace = []
     t0 = time.time()
+    original_cost = max_cost
+    extra_budget = 0
+    extended = False
+    start_failed = _coding_failures(cwd) if task.get("task_type") == "coding" else None
 
     def log(ev):
         trace.append(ev)
         if verbose:
             print(json.dumps(ev, ensure_ascii=False)[:600])
 
-    for steps in range(1, max_steps + 1):
+    def has_progress(hit_cost: bool, cost: float) -> bool:
+        # A written answer can already score. Another turn can overwrite it.
+        if _answer_text(cwd, task_dir):
+            return False
+        if task.get("task_type") == "coding":
+            now = _coding_failures(cwd)
+            if start_failed is None or now is None:
+                return False
+            if now < start_failed:
+                return True
+            return now == 0 and start_failed == 0
+        if not hit_cost:
+            return True
+        room = max(400, original_cost * 0.2)
+        return cost - original_cost <= room
+
+    while steps < max_steps:
+        steps += 1
         try:
             msg = None
             for attempt in range(8):  # 429/5xx do not consume tokens: wait and retry
@@ -177,9 +248,30 @@ async def solve_task(task_dir, model_name="qwen3.8-27b-noreason", max_steps=15, 
                 obs = run_tool(c.name, args, cwd)
             log({"step": steps, "tool": c.name, "observation": obs[:500]})
             messages.append(ToolMessage(content=obs, tool_call_id=c.id))
-        if tout + tin / 10 >= max_cost:
-            status = "cost_cap"
-            break
+        cost = tout + tin / 10
+        hit_cost = cost >= max_cost
+        hit_steps = steps >= max_steps
+        if not hit_cost and not hit_steps:
+            continue
+        if not extended and grant_extra is not None and has_progress(hit_cost, cost):
+            try:
+                extra = int(await grant_extra() or 0)
+            except Exception:  # noqa: BLE001
+                extra = 0
+            if extra > 0:
+                max_cost += extra
+                extra_budget += extra
+                extended = True
+                if hit_steps:
+                    max_steps += 5
+                messages.append(UserMessage(content=(
+                    f"Additional budget: {extra} units, one time. "
+                    "Write answer.txt now and stop."
+                )))
+                log({"step": steps, "extra_budget": extra})
+                continue
+        status = "cost_cap" if hit_cost else "max_steps"
+        break
 
     # make the answer visible where the checker looks (task dir) as well as in the working dir
     ans_ws, ans_td = cwd / "answer.txt", task_dir / "answer.txt"
@@ -191,6 +283,7 @@ async def solve_task(task_dir, model_name="qwen3.8-27b-noreason", max_steps=15, 
     result = {"task_id": task["task_id"], "task_type": task["task_type"], "reward": task.get("reward"),
               "model": model_name, "status": status, "steps": steps, "retries": retries, "in": tin, "out": tout,
               "cost": round(tout + tin / 10, 1), "sec": round(time.time() - t0, 1),
+              "extra_budget": extra_budget,
               "answer": ans_td.read_text(encoding="utf-8").strip() if ans_td.exists() else None}
     if trace_path:
         trace_path = Path(trace_path)

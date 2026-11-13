@@ -31,27 +31,27 @@
     "log_test_lines"
   ],
   "caps": {
-    "instr_words": 255.0,
-    "instr_numbers": 17.0,
-    "trig_then": 15.0,
-    "trig_round": 4.0,
-    "trig_split": 4.0,
-    "trig_total": 30.0,
-    "n_files": 104.0,
-    "n_md": 104.0,
-    "md_lines": 667.0,
-    "total_bytes": 9875.0,
-    "csv_rows_max": 81.0,
-    "csv_cols_max": 8.0,
-    "py_lines": 53.0,
-    "py_defs": 7.0,
-    "test_defs": 7.0,
-    "test_lines": 32.0
+    "instr_words": 125.0,
+    "instr_numbers": 14.0,
+    "trig_then": 3.0,
+    "trig_round": 3.0,
+    "trig_split": 0.0,
+    "trig_total": 13.0,
+    "n_files": 36.0,
+    "n_md": 36.0,
+    "md_lines": 206.0,
+    "total_bytes": 6766.0,
+    "csv_rows_max": 20.0,
+    "csv_cols_max": 6.0,
+    "py_lines": 38.0,
+    "py_defs": 4.0,
+    "test_defs": 14.0,
+    "test_lines": 52.0
   },
-  "n_train": 60,
+  "n_train": 23,
   "cv": {
-    "mae_mid": 173.8,
-    "median_abs_mid": 83.4,
+    "mae_mid": 222.9,
+    "median_abs_mid": 154.5,
     "folds": 5
   }
 }

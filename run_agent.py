@@ -6,9 +6,12 @@ A task starts only when the remaining budget can pay PORTION. One attempt may sp
 to the task ceiling (and TASK_CAP, if set). After the first finished task, a task that
 has not started yet keeps its reward-share ceiling. The high estimate may raise that
 ceiling, up to 10000. It does not lower it. The three calibration tasks keep 5000.
-Hitting the ceiling ends the task; it is not resumed.
+Hitting the ceiling ends the task, unless it has progress. Then it may receive one
+small top-up, and only when that top-up is a better spend than starting the next task.
+giveup and a detected loop are never resumed.
 
-The opening forecast is a CatBoost fit on the eight organizer tasks baked into the image.
+The opening forecast is a CatBoost fit on the baked rows in the image: 8 organizer
+tasks and 15 hard ones.
 After every finished task whose cost is above zero, including traps, that row is appended
 in memory and the model is fit again. The new rows are not written back into the image.
 Tasks that have already started keep the forecast they started with.
@@ -21,8 +24,9 @@ PARALLEL_MODE:
 
 Forecasts go to REPORT_DIR/forecasts.jsonl.
 
-Only LLM_BASE_URL and LLM_API_KEY come from the contest environment. Optional knobs:
-TOKEN_BUDGET, PORTION, TASK_CAP, CALIBRATION_COUNT, CALIBRATION_CEILING, PARALLEL_MODE,
+The contest environment provides LLM_BASE_URL, LLM_API_KEY and BUDGET.
+Optional knobs: TOKEN_BUDGET if BUDGET is absent, PORTION, TASK_CAP, CALIBRATION_COUNT,
+CALIBRATION_CEILING, PARALLEL_MODE,
 MAX_STEPS, MODEL, REPORT_DIR, TASK_SET.
 """
 import argparse
@@ -103,7 +107,7 @@ def worker_limit(mode: str, n_tasks: int, n_done: int, started_at: float) -> int
 
 
 class LiveForecast:
-    """In-memory sample. The image file is only the starting eight rows."""
+    """In-memory sample. The image file is only the baked starting rows."""
 
     def __init__(self, rows: list[dict], models: dict):
         self.rows = rows
@@ -205,7 +209,9 @@ async def main():
     ap.add_argument("--tasks-dir", required=True)
     args = ap.parse_args()
 
-    budget = Budget(int(os.environ.get("TOKEN_BUDGET", 100_000)), reserve_fraction=0.03)
+    # The contest publishes the token budget as BUDGET. TOKEN_BUDGET remains the local override.
+    raw_budget = os.environ.get("BUDGET") or os.environ.get("TOKEN_BUDGET") or "100000"
+    budget = Budget(int(raw_budget), reserve_fraction=0.03)
     portion = int(os.environ.get("PORTION", PORTION))
     calibration_count = int(os.environ.get("CALIBRATION_COUNT", CALIBRATION_COUNT))
     calibration_ceiling = int(os.environ.get("CALIBRATION_CEILING", CALIBRATION_CEILING))
@@ -254,16 +260,37 @@ async def main():
         with forecasts.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
+    async def grant_extra(task: dict):
+        """One small top-up. Denied when the next queued task pays more points per unit."""
+        async with lock:
+            reward = float(task.get("reward") or 0)
+            ceiling = int(task.get("_ceiling") or 0)
+            extra = min(budget.available(), max(400, int(ceiling * 0.2)))
+            if extra < 200 or reward <= 0:
+                return 0
+            waiting = [t for t in tasks if not t.get("_started") and not t.get("_done")]
+            if waiting:
+                nxt = max(waiting, key=lambda t: float(t.get("reward") or 0) / max(t["_mid"] - t.get("_spent", 0), 1))
+                next_reward = float(nxt.get("reward") or 0)
+                next_mid = max(float(nxt.get("_mid") or 1), 1.0)
+                if reward * next_mid <= next_reward * extra:
+                    return 0
+            budget.reserve(extra)
+            task["_extra"] = int(task.get("_extra") or 0) + extra
+            print(f"[plan] extra {extra} for {task.get('task_id')} reward={reward}", flush=True)
+            return extra
+
     async def finish(task: dict, cap: int):
         nonlocal order, n_done
         try:
             rec = await agent.solve_task(
                 task["_dir"], model_name=model, max_steps=max_steps, max_cost=cap,
-                trace_path=report_dir / "traces" / f"{task['task_id']}.jsonl", verbose=False)
+                trace_path=report_dir / "traces" / f"{task['task_id']}.jsonl", verbose=False,
+                grant_extra=lambda: grant_extra(task))
         except Exception as exc:  # noqa: BLE001  never let one task kill the run
             rec = {"task_id": task["task_id"], "status": f"crash: {type(exc).__name__}: {exc}"[:200], "cost": 0}
         async with lock:
-            budget.release(cap)
+            budget.release(cap + int(task.get("_extra") or 0))
             budget.spend(rec.get("cost") or 0)
             order += 1
             n_done += 1

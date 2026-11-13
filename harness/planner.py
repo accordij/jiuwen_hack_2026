@@ -115,7 +115,7 @@ def prepare_tasks(tasks: list, budget_total: int, calibration_count: int = CALIB
     """Attach metrics and a starting range, then order the queue.
 
     The starting range is the saved model. run_agent replaces it with a fit on the
-    eight organizer tasks when that file is present, then calls order_tasks again.
+    baked rows when that file is present, then calls order_tasks again.
     """
     from harness.features import extract
 

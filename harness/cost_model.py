@@ -146,7 +146,12 @@ TRUSTED_NAME = "trusted_rows.jsonl"
 
 
 def load_trusted_rows() -> list[dict]:
-    """The eight organizer tasks baked into the image. Easy synthetic rows are not here."""
+    """Rows baked into the image: 8 organizer tasks plus 15 hard ones.
+
+    Costs are from the no-reasoning agent. Easy synthetic tasks and traps are not here.
+    The container refits CatBoost on this file at start, so the saved .cbm files must
+    be trained from the same list.
+    """
     path = MODEL_DIR / TRUSTED_NAME
     if not path.is_file():
         return []
